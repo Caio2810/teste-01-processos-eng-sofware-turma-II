@@ -1,0 +1,485 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs_Auth" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Student Management System" exporterVersion="1.0.0">
+  <bpmn:collaboration id="Collab_Auth">
+    <bpmn:participant id="Participant_Auth" name="Processo de Autenticação" processRef="Process_Auth" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Auth" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Auth">
+      <bpmn:lane id="Lane_Usuario" name="Usuário">
+        <bpmn:flowNodeRef>Event_Start_Auth</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_LoginOrSignup</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FillLoginData</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FillSignupData</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CheckEmail</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ClickConfirmLink</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ViewDashboard</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_End_Success</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Sistema" name="Sistema (Supabase)">
+        <bpmn:flowNodeRef>Task_ValidateCredentials</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_CredentialsValid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ShowLoginError</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CreateUserAccount</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_EmailExists</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ShowSignupError</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SendConfirmationEmail</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_VerifyEmailToken</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_TokenValid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ShowTokenError</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ActivateAccount</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CreateSession</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CheckAuth</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_LoadStudents</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    
+    <!-- Start Event -->
+    <bpmn:startEvent id="Event_Start_Auth" name="Acessar Sistema">
+      <bpmn:outgoing>Flow_StartToGateway</bpmn:outgoing>
+    </bpmn:startEvent>
+    
+    <!-- Gateway: Login ou Cadastro -->
+    <bpmn:exclusiveGateway id="Gateway_LoginOrSignup" name="Já tem conta?">
+      <bpmn:incoming>Flow_StartToGateway</bpmn:incoming>
+      <bpmn:incoming>Flow_ErrorToRetry</bpmn:incoming>
+      <bpmn:outgoing>Flow_HasAccount</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NoAccount</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    
+    <!-- Login Flow -->
+    <bpmn:userTask id="Task_FillLoginData" name="Preencher Email e Senha">
+      <bpmn:incoming>Flow_HasAccount</bpmn:incoming>
+      <bpmn:outgoing>Flow_LoginToValidate</bpmn:outgoing>
+    </bpmn:userTask>
+    
+    <bpmn:task id="Task_ValidateCredentials" name="Validar Credenciais (Supabase Auth)">
+      <bpmn:incoming>Flow_LoginToValidate</bpmn:incoming>
+      <bpmn:outgoing>Flow_ValidateToGateway</bpmn:outgoing>
+    </bpmn:task>
+    
+    <bpmn:exclusiveGateway id="Gateway_CredentialsValid" name="Credenciais válidas?">
+      <bpmn:incoming>Flow_ValidateToGateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_InvalidCredentials</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ValidCredentials</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    
+    <bpmn:task id="Task_ShowLoginError" name="Exibir Erro de Login">
+      <bpmn:incoming>Flow_InvalidCredentials</bpmn:incoming>
+      <bpmn:outgoing>Flow_ErrorToRetry</bpmn:outgoing>
+    </bpmn:task>
+    
+    <!-- Signup Flow -->
+    <bpmn:userTask id="Task_FillSignupData" name="Preencher Dados de Cadastro">
+      <bpmn:incoming>Flow_NoAccount</bpmn:incoming>
+      <bpmn:outgoing>Flow_SignupToCreate</bpmn:outgoing>
+    </bpmn:userTask>
+    
+    <bpmn:task id="Task_CreateUserAccount" name="Criar Conta no Supabase">
+      <bpmn:incoming>Flow_SignupToCreate</bpmn:incoming>
+      <bpmn:outgoing>Flow_CreateToEmailCheck</bpmn:outgoing>
+    </bpmn:task>
+    
+    <bpmn:exclusiveGateway id="Gateway_EmailExists" name="Email já existe?">
+      <bpmn:incoming>Flow_CreateToEmailCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_EmailExists</bpmn:outgoing>
+      <bpmn:outgoing>Flow_EmailAvailable</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    
+    <bpmn:task id="Task_ShowSignupError" name="Exibir Erro de Cadastro">
+      <bpmn:incoming>Flow_EmailExists</bpmn:incoming>
+      <bpmn:outgoing>Flow_SignupErrorToRetry</bpmn:outgoing>
+    </bpmn:task>
+    
+    <bpmn:task id="Task_SendConfirmationEmail" name="Enviar Email de Confirmação">
+      <bpmn:incoming>Flow_EmailAvailable</bpmn:incoming>
+      <bpmn:outgoing>Flow_SendToCheck</bpmn:outgoing>
+    </bpmn:task>
+    
+    <bpmn:userTask id="Task_CheckEmail" name="Verificar Caixa de Email">
+      <bpmn:incoming>Flow_SendToCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckToClick</bpmn:outgoing>
+    </bpmn:userTask>
+    
+    <bpmn:userTask id="Task_ClickConfirmLink" name="Clicar no Link de Confirmação">
+      <bpmn:incoming>Flow_CheckToClick</bpmn:incoming>
+      <bpmn:outgoing>Flow_ClickToVerify</bpmn:outgoing>
+    </bpmn:userTask>
+    
+    <bpmn:task id="Task_VerifyEmailToken" name="Verificar Token de Email">
+      <bpmn:incoming>Flow_ClickToVerify</bpmn:incoming>
+      <bpmn:outgoing>Flow_VerifyToTokenGateway</bpmn:outgoing>
+    </bpmn:task>
+    
+    <bpmn:exclusiveGateway id="Gateway_TokenValid" name="Token válido?">
+      <bpmn:incoming>Flow_VerifyToTokenGateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_InvalidToken</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ValidToken</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    
+    <bpmn:task id="Task_ShowTokenError" name="Exibir Erro de Token">
+      <bpmn:incoming>Flow_InvalidToken</bpmn:incoming>
+      <bpmn:outgoing>Flow_TokenErrorToRetry</bpmn:outgoing>
+    </bpmn:task>
+    
+    <bpmn:task id="Task_ActivateAccount" name="Ativar Conta do Usuário">
+      <bpmn:incoming>Flow_ValidToken</bpmn:incoming>
+      <bpmn:outgoing>Flow_ActivateToSession</bpmn:outgoing>
+    </bpmn:task>
+    
+    <!-- Common Flow After Authentication -->
+    <bpmn:task id="Task_CreateSession" name="Criar Sessão e Cookies">
+      <bpmn:incoming>Flow_ValidCredentials</bpmn:incoming>
+      <bpmn:incoming>Flow_ActivateToSession</bpmn:incoming>
+      <bpmn:outgoing>Flow_SessionToCheck</bpmn:outgoing>
+    </bpmn:task>
+    
+    <bpmn:task id="Task_CheckAuth" name="Verificar Autenticação (Middleware)">
+      <bpmn:incoming>Flow_SessionToCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckToLoad</bpmn:outgoing>
+    </bpmn:task>
+    
+    <bpmn:task id="Task_LoadStudents" name="Carregar Dados dos Alunos (RLS)">
+      <bpmn:incoming>Flow_CheckToLoad</bpmn:incoming>
+      <bpmn:outgoing>Flow_LoadToView</bpmn:outgoing>
+    </bpmn:task>
+    
+    <bpmn:userTask id="Task_ViewDashboard" name="Visualizar Dashboard">
+      <bpmn:incoming>Flow_LoadToView</bpmn:incoming>
+      <bpmn:outgoing>Flow_ViewToEnd</bpmn:outgoing>
+    </bpmn:userTask>
+    
+    <bpmn:endEvent id="Event_End_Success" name="Autenticação Concluída">
+      <bpmn:incoming>Flow_ViewToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+    
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_StartToGateway" sourceRef="Event_Start_Auth" targetRef="Gateway_LoginOrSignup" />
+    <bpmn:sequenceFlow id="Flow_HasAccount" name="Sim" sourceRef="Gateway_LoginOrSignup" targetRef="Task_FillLoginData" />
+    <bpmn:sequenceFlow id="Flow_NoAccount" name="Não" sourceRef="Gateway_LoginOrSignup" targetRef="Task_FillSignupData" />
+    <bpmn:sequenceFlow id="Flow_LoginToValidate" sourceRef="Task_FillLoginData" targetRef="Task_ValidateCredentials" />
+    <bpmn:sequenceFlow id="Flow_ValidateToGateway" sourceRef="Task_ValidateCredentials" targetRef="Gateway_CredentialsValid" />
+    <bpmn:sequenceFlow id="Flow_InvalidCredentials" name="Não" sourceRef="Gateway_CredentialsValid" targetRef="Task_ShowLoginError" />
+    <bpmn:sequenceFlow id="Flow_ValidCredentials" name="Sim" sourceRef="Gateway_CredentialsValid" targetRef="Task_CreateSession" />
+    <bpmn:sequenceFlow id="Flow_ErrorToRetry" sourceRef="Task_ShowLoginError" targetRef="Gateway_LoginOrSignup" />
+    <bpmn:sequenceFlow id="Flow_SignupToCreate" sourceRef="Task_FillSignupData" targetRef="Task_CreateUserAccount" />
+    <bpmn:sequenceFlow id="Flow_CreateToEmailCheck" sourceRef="Task_CreateUserAccount" targetRef="Gateway_EmailExists" />
+    <bpmn:sequenceFlow id="Flow_EmailExists" name="Sim" sourceRef="Gateway_EmailExists" targetRef="Task_ShowSignupError" />
+    <bpmn:sequenceFlow id="Flow_EmailAvailable" name="Não" sourceRef="Gateway_EmailExists" targetRef="Task_SendConfirmationEmail" />
+    <bpmn:sequenceFlow id="Flow_SignupErrorToRetry" sourceRef="Task_ShowSignupError" targetRef="Gateway_LoginOrSignup" />
+    <bpmn:sequenceFlow id="Flow_SendToCheck" sourceRef="Task_SendConfirmationEmail" targetRef="Task_CheckEmail" />
+    <bpmn:sequenceFlow id="Flow_CheckToClick" sourceRef="Task_CheckEmail" targetRef="Task_ClickConfirmLink" />
+    <bpmn:sequenceFlow id="Flow_ClickToVerify" sourceRef="Task_ClickConfirmLink" targetRef="Task_VerifyEmailToken" />
+    <bpmn:sequenceFlow id="Flow_VerifyToTokenGateway" sourceRef="Task_VerifyEmailToken" targetRef="Gateway_TokenValid" />
+    <bpmn:sequenceFlow id="Flow_InvalidToken" name="Não" sourceRef="Gateway_TokenValid" targetRef="Task_ShowTokenError" />
+    <bpmn:sequenceFlow id="Flow_ValidToken" name="Sim" sourceRef="Gateway_TokenValid" targetRef="Task_ActivateAccount" />
+    <bpmn:sequenceFlow id="Flow_TokenErrorToRetry" sourceRef="Task_ShowTokenError" targetRef="Gateway_LoginOrSignup" />
+    <bpmn:sequenceFlow id="Flow_ActivateToSession" sourceRef="Task_ActivateAccount" targetRef="Task_CreateSession" />
+    <bpmn:sequenceFlow id="Flow_SessionToCheck" sourceRef="Task_CreateSession" targetRef="Task_CheckAuth" />
+    <bpmn:sequenceFlow id="Flow_CheckToLoad" sourceRef="Task_CheckAuth" targetRef="Task_LoadStudents" />
+    <bpmn:sequenceFlow id="Flow_LoadToView" sourceRef="Task_LoadStudents" targetRef="Task_ViewDashboard" />
+    <bpmn:sequenceFlow id="Flow_ViewToEnd" sourceRef="Task_ViewDashboard" targetRef="Event_End_Success" />
+    
+  </bpmn:process>
+  
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Auth">
+    <bpmndi:BPMNPlane id="BPMNPlane_Auth" bpmnElement="Collab_Auth">
+      <bpmndi:BPMNShape id="Participant_Auth_di" bpmnElement="Participant_Auth" isHorizontal="true">
+        <dc:Bounds x="156" y="60" width="1800" height="800" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Usuario_di" bpmnElement="Lane_Usuario" isHorizontal="true">
+        <dc:Bounds x="186" y="60" width="1770" height="350" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Sistema_di" bpmnElement="Lane_Sistema" isHorizontal="true">
+        <dc:Bounds x="186" y="410" width="1770" height="450" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <!-- Event Shapes -->
+      <bpmndi:BPMNShape id="Event_Start_Auth_di" bpmnElement="Event_Start_Auth">
+        <dc:Bounds x="242" y="202" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="220" y="245" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Event_End_Success_di" bpmnElement="Event_End_Success">
+        <dc:Bounds x="1862" y="202" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1836" y="245" width="89" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      
+      <!-- Gateway Shapes -->
+      <bpmndi:BPMNShape id="Gateway_LoginOrSignup_di" bpmnElement="Gateway_LoginOrSignup" isMarkerVisible="true">
+        <dc:Bounds x="335" y="195" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="325" y="165" width="70" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Gateway_CredentialsValid_di" bpmnElement="Gateway_CredentialsValid" isMarkerVisible="true">
+        <dc:Bounds x="685" y="495" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="665" y="552" width="90" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Gateway_EmailExists_di" bpmnElement="Gateway_EmailExists" isMarkerVisible="true">
+        <dc:Bounds x="685" y="675" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="665" y="732" width="90" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Gateway_TokenValid_di" bpmnElement="Gateway_TokenValid" isMarkerVisible="true">
+        <dc:Bounds x="1285" y="495" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1275" y="552" width="70" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      
+      <!-- Task Shapes - User Lane -->
+      <bpmndi:BPMNShape id="Task_FillLoginData_di" bpmnElement="Task_FillLoginData">
+        <dc:Bounds x="450" y="180" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_FillSignupData_di" bpmnElement="Task_FillSignupData">
+        <dc:Bounds x="450" y="290" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_CheckEmail_di" bpmnElement="Task_CheckEmail">
+        <dc:Bounds x="960" y="290" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_ClickConfirmLink_di" bpmnElement="Task_ClickConfirmLink">
+        <dc:Bounds x="1110" y="290" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_ViewDashboard_di" bpmnElement="Task_ViewDashboard">
+        <dc:Bounds x="1710" y="180" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <!-- Task Shapes - System Lane -->
+      <bpmndi:BPMNShape id="Task_ValidateCredentials_di" bpmnElement="Task_ValidateCredentials">
+        <dc:Bounds x="540" y="480" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_ShowLoginError_di" bpmnElement="Task_ShowLoginError">
+        <dc:Bounds x="660" y="600" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_CreateUserAccount_di" bpmnElement="Task_CreateUserAccount">
+        <dc:Bounds x="540" y="660" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_ShowSignupError_di" bpmnElement="Task_ShowSignupError">
+        <dc:Bounds x="660" y="760" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_SendConfirmationEmail_di" bpmnElement="Task_SendConfirmationEmail">
+        <dc:Bounds x="810" y="660" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_VerifyEmailToken_di" bpmnElement="Task_VerifyEmailToken">
+        <dc:Bounds x="1110" y="480" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_ShowTokenError_di" bpmnElement="Task_ShowTokenError">
+        <dc:Bounds x="1260" y="600" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_ActivateAccount_di" bpmnElement="Task_ActivateAccount">
+        <dc:Bounds x="1380" y="480" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_CreateSession_di" bpmnElement="Task_CreateSession">
+        <dc:Bounds x="1380" y="660" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_CheckAuth_di" bpmnElement="Task_CheckAuth">
+        <dc:Bounds x="1530" y="660" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <bpmndi:BPMNShape id="Task_LoadStudents_di" bpmnElement="Task_LoadStudents">
+        <dc:Bounds x="1680" y="660" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      
+      <!-- Edges -->
+      <bpmndi:BPMNEdge id="Flow_StartToGateway_di" bpmnElement="Flow_StartToGateway">
+        <di:waypoint x="278" y="220" />
+        <di:waypoint x="335" y="220" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_HasAccount_di" bpmnElement="Flow_HasAccount">
+        <di:waypoint x="385" y="220" />
+        <di:waypoint x="450" y="220" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="410" y="202" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_NoAccount_di" bpmnElement="Flow_NoAccount">
+        <di:waypoint x="360" y="245" />
+        <di:waypoint x="360" y="330" />
+        <di:waypoint x="450" y="330" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="368" y="285" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_LoginToValidate_di" bpmnElement="Flow_LoginToValidate">
+        <di:waypoint x="500" y="260" />
+        <di:waypoint x="500" y="520" />
+        <di:waypoint x="540" y="520" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_ValidateToGateway_di" bpmnElement="Flow_ValidateToGateway">
+        <di:waypoint x="640" y="520" />
+        <di:waypoint x="685" y="520" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_InvalidCredentials_di" bpmnElement="Flow_InvalidCredentials">
+        <di:waypoint x="710" y="545" />
+        <di:waypoint x="710" y="600" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="718" y="570" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_ValidCredentials_di" bpmnElement="Flow_ValidCredentials">
+        <di:waypoint x="735" y="520" />
+        <di:waypoint x="1430" y="520" />
+        <di:waypoint x="1430" y="660" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1075" y="502" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_ErrorToRetry_di" bpmnElement="Flow_ErrorToRetry">
+        <di:waypoint x="660" y="640" />
+        <di:waypoint x="360" y="640" />
+        <di:waypoint x="360" y="245" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_SignupToCreate_di" bpmnElement="Flow_SignupToCreate">
+        <di:waypoint x="500" y="370" />
+        <di:waypoint x="500" y="700" />
+        <di:waypoint x="540" y="700" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_CreateToEmailCheck_di" bpmnElement="Flow_CreateToEmailCheck">
+        <di:waypoint x="640" y="700" />
+        <di:waypoint x="685" y="700" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_EmailExists_di" bpmnElement="Flow_EmailExists">
+        <di:waypoint x="710" y="725" />
+        <di:waypoint x="710" y="760" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="718" y="740" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_EmailAvailable_di" bpmnElement="Flow_EmailAvailable">
+        <di:waypoint x="735" y="700" />
+        <di:waypoint x="810" y="700" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="765" y="682" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_SignupErrorToRetry_di" bpmnElement="Flow_SignupErrorToRetry">
+        <di:waypoint x="660" y="800" />
+        <di:waypoint x="360" y="800" />
+        <di:waypoint x="360" y="245" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_SendToCheck_di" bpmnElement="Flow_SendToCheck">
+        <di:waypoint x="910" y="700" />
+        <di:waypoint x="1010" y="700" />
+        <di:waypoint x="1010" y="370" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_CheckToClick_di" bpmnElement="Flow_CheckToClick">
+        <di:waypoint x="1060" y="330" />
+        <di:waypoint x="1110" y="330" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_ClickToVerify_di" bpmnElement="Flow_ClickToVerify">
+        <di:waypoint x="1160" y="370" />
+        <di:waypoint x="1160" y="480" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_VerifyToTokenGateway_di" bpmnElement="Flow_VerifyToTokenGateway">
+        <di:waypoint x="1210" y="520" />
+        <di:waypoint x="1285" y="520" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_InvalidToken_di" bpmnElement="Flow_InvalidToken">
+        <di:waypoint x="1310" y="545" />
+        <di:waypoint x="1310" y="600" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1318" y="570" width="22" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_ValidToken_di" bpmnElement="Flow_ValidToken">
+        <di:waypoint x="1335" y="520" />
+        <di:waypoint x="1380" y="520" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="502" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_TokenErrorToRetry_di" bpmnElement="Flow_TokenErrorToRetry">
+        <di:waypoint x="1260" y="640" />
+        <di:waypoint x="360" y="640" />
+        <di:waypoint x="360" y="245" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_ActivateToSession_di" bpmnElement="Flow_ActivateToSession">
+        <di:waypoint x="1430" y="560" />
+        <di:waypoint x="1430" y="660" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_SessionToCheck_di" bpmnElement="Flow_SessionToCheck">
+        <di:waypoint x="1480" y="700" />
+        <di:waypoint x="1530" y="700" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_CheckToLoad_di" bpmnElement="Flow_CheckToLoad">
+        <di:waypoint x="1630" y="700" />
+        <di:waypoint x="1680" y="700" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_LoadToView_di" bpmnElement="Flow_LoadToView">
+        <di:waypoint x="1760" y="660" />
+        <di:waypoint x="1760" y="260" />
+      </bpmndi:BPMNEdge>
+      
+      <bpmndi:BPMNEdge id="Flow_ViewToEnd_di" bpmnElement="Flow_ViewToEnd">
+        <di:waypoint x="1810" y="220" />
+        <di:waypoint x="1862" y="220" />
+      </bpmndi:BPMNEdge>
+      
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
